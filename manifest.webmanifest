@@ -1,0 +1,2 @@
+{ "name": "Rookery – chess training", "short_name": "Rookery", "start_url": ".", "display": "standalone", "background_color": "#0E1311", "theme_color": "#1F7A6D",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

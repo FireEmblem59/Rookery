@@ -1,0 +1,1 @@
+Cburnett chess pieces by Colin M.L. Burnett (https://en.wikipedia.org/wiki/User:Cburnett), licensed GPLv2+ (also GFDL and BSD). Source: lichess-org/lila, public/piece/cburnett.
