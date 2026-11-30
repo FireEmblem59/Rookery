@@ -1,7 +1,9 @@
 import * as auth from "./auth.js";
 import * as db from "./db.js";
 import * as cloud from "./cloud.js";
-import { toast } from "./ui.js";
+import { toast, showShortcuts } from "./ui.js";
+import { setArrowMode } from "./boardio.js";
+import { handleRedirect } from "./lichessauth.js";
 import { store } from "./store.js";
 import { current, onRoute } from "./router.js";
 import { esc } from "./util.js";
@@ -40,6 +42,7 @@ function batchLabel() { const e = document.getElementById("batchst"); if (e) e.t
 addEventListener("batch-status", batchLabel);
 
 function render() {
+  setArrowMode(false);
   const user = auth.getUser();
   root.className = ""; root.innerHTML = "";
   if (!user) { authView(root, { auth }); return; }
@@ -59,10 +62,12 @@ function render() {
 
 applyTheme();
 await auth.init();
+const lr = await handleRedirect().catch(e => ({ error: e.message }));
 let pulled = false; const pullOnce = () => { if (!pulled && cloud.enabled()) { pulled = true; cloud.pull().then(render).catch(e => console.warn("cloud pull", e)); } };
 auth.subscribe(() => { render(); pullOnce(); });
 onRoute(render);
 render(); pullOnce(); cloud.startAuto();
+if (lr) toast(lr.ok ? "Lichess connected. The opening explorer is on." : lr.error, lr.ok ? "ok" : "error", 6000);
 
 // ---- robustness: global errors, offline banner, menus, service worker ----
 let lastErr = 0; const oops = () => { if (Date.now() - lastErr > 5000) { lastErr = Date.now(); toast("Something went wrong. Your data is safe; try again or reload the page.", "error", 6000); } };
@@ -71,5 +76,6 @@ const bar = document.createElement("div"); bar.id = "offline"; bar.hidden = navi
 addEventListener("offline", () => { bar.hidden = false; }); addEventListener("online", () => { bar.hidden = true; toast("Back online.", "ok"); });
 document.addEventListener("click", () => { const mm = document.getElementById("moreMenu"); if (mm?.classList.contains("open")) { mm.classList.remove("open"); document.getElementById("moreBtn")?.setAttribute("aria-expanded", "false"); } });
 document.addEventListener("click", e => { const m = document.getElementById("bm"); if (m?.open && !m.contains(e.target)) m.open = false; });
+document.addEventListener("keydown", e => { if (e.key === "?" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !document.querySelector("dialog[open]")) { e.preventDefault(); showShortcuts(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { const m = document.getElementById("bm"); if (m?.open) m.open = false; } });
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});

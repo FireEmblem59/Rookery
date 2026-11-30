@@ -59,12 +59,12 @@ export default async function games(el, ctx) {
     q("#sum").innerHTML = rows.length ? `<strong>${list.length}</strong> <span class="muted">${list.length === 1 ? "game" : "games"}</span><span class="t-win">${w} W</span><span>${d} D</span><span class="t-loss">${l} L</span><div class="grow">${w + d + l ? wdlBar(w, d, l) : ""}</div>` : "";
     q("#list").innerHTML = !rows.length ? `<div class="empty"><div class="mini-board" aria-hidden="true"></div><h2>No games yet</h2><p class="muted">Sync a connected account, or import a PGN.</p><button data-openpgn>Import a PGN</button></div>`
       : !list.length ? `<div class="empty"><p class="muted">No games match these filters.</p></div>`
-      : `<div class="tbl-wrap"><table class="tbl stack"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="hide-sm">Speed</th><th class="hide-sm">Opening</th><th></th></tr></thead><tbody>${list.slice(0, shown).map(g => {
+      : `<div class="tbl-wrap"><table class="tbl stack"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="hide-sm">Speed</th><th class="hide-md">Opening</th><th></th></tr></thead><tbody>${list.slice(0, shown).map(g => {
         const href = "#/analysis/" + encodeURIComponent(g.id), done = analyzed.has(g.id);
         return `<tr class="clk" data-id="${esc(encodeURIComponent(g.id))}"><td class="muted nw">${g.ts ? new Date(g.ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "–"}</td>
         <td class="nw"><span class="cdot ${g.color || ""}" title="${g.color ? "You played " + g.color : ""}"></span>${g.opp ? `<strong>${esc(g.opp)}</strong>${g.oppElo ? ` <span class="muted">${g.oppElo}</span>` : ""}` : esc(g.white) + " vs " + esc(g.black)}</td>
         <td>${g.outcome ? `<span class="pill ${g.outcome}">${RES[g.outcome]}</span>` : `<span class="pill">${esc(g.result)}</span>`}</td>
-        <td class="hide-sm"><span class="chip">${g.speed}</span> <span class="muted fine">${fmtTC(g.timeControl)}</span></td><td class="hide-sm opn" title="${esc(g.opening)}">${esc(g.opening || g.eco || "–")}</td>
+        <td class="hide-sm"><span class="chip">${g.speed}</span> <span class="muted fine">${fmtTC(g.timeControl)}</span></td><td class="hide-md opn" title="${esc(g.opening)}">${esc(g.opening || g.eco || "–")}</td>
         <td class="act nw">${done ? '<span class="done" title="Analyzed">✓</span>' : ""}<a class="btn sm" href="${esc(href)}">${done ? "Review" : "Analyze"}</a>${g.url ? `<a class="ext" href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="Open on ${NAMES[g.source]}" title="Open on ${NAMES[g.source]}">↗</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>
         ${list.length > shown ? `<p class="more"><button id="more">Show more (${list.length - shown} left)</button></p>` : ""}`;
   }

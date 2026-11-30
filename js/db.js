@@ -41,3 +41,11 @@ export const putRep = r => run("repertoires", "readwrite", s => { s.put(r); });
 export const delRep = id => run("repertoires", "readwrite", s => { s.delete(id); });
 export const getMeta = k => run("meta", "readonly", s => s.get(k)).then(r => r?.v);
 export const setMeta = (k, v) => run("meta", "readwrite", s => { s.put({ k, v }); });
+// Backup: everything stored in this browser for the signed-in user (games, analyses, puzzles, repertoires).
+export async function exportAll() { return { app: "rookery", version: 1, at: Date.now(), games: await all(), analyses: await allAnalyses(), puzzles: await allPuzzles(), repertoires: await allReps() }; }
+export async function importAll(d) {
+  if (d?.app !== "rookery") throw new Error("This file is not a Rookery backup.");
+  await put(d.games || []); for (const a of d.analyses || []) { const { id, ...rest } = a; await putAnalysis(id, rest); }
+  await putPuzzles(d.puzzles || []); for (const r of d.repertoires || []) await putRep(r);
+  return { games: (d.games || []).length, analyses: (d.analyses || []).length, puzzles: (d.puzzles || []).length, repertoires: (d.repertoires || []).length };
+}

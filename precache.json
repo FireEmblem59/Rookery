@@ -1,5 +1,5 @@
 {
- "version": "mx0uolwf",
+ "version": "mx2w6mny",
  "files": [
   "./",
   "index.html",
@@ -18,6 +18,8 @@
   "js/db.js",
   "js/engine.js",
   "js/explain.js",
+  "js/explorer.js",
+  "js/lichessauth.js",
   "js/main.js",
   "js/net.js",
   "js/openingbook.js",
@@ -48,19 +50,6 @@
   "js/views/puzzles.js",
   "js/views/settings.js",
   "js/views/statistics.js",
-  "js/views/welcome.js",
-  "assets/pieces/cburnett/LICENSE.txt",
-  "assets/pieces/cburnett/bB.svg",
-  "assets/pieces/cburnett/bK.svg",
-  "assets/pieces/cburnett/bN.svg",
-  "assets/pieces/cburnett/bP.svg",
-  "assets/pieces/cburnett/bQ.svg",
-  "assets/pieces/cburnett/bR.svg",
-  "assets/pieces/cburnett/wB.svg",
-  "assets/pieces/cburnett/wK.svg",
-  "assets/pieces/cburnett/wN.svg",
-  "assets/pieces/cburnett/wP.svg",
-  "assets/pieces/cburnett/wQ.svg",
-  "assets/pieces/cburnett/wR.svg"
+  "js/views/welcome.js"
  ]
 }

@@ -2,6 +2,23 @@ import { PIECES_SPRITE } from "./pieces.js";
 import { config } from "./config.js";
 const NAME = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" }, files = "abcdefgh", focusMemo = new Map();
 export const setFocus = (id, sq) => focusMemo.set(id, sq);
+// Arrows and circles the user draws (right-drag, or left-drag in "arrow mode"). Kept per board and cleared when the position changes.
+export const userMarks = new Map(); const UCOL = { green: "#3aa65b", red: "#d64545", blue: "#3b82c4", yellow: "#e8a418" };
+const center = (sq, flip) => { const f = files.indexOf(sq[0]), k = +sq[1]; return [(flip ? 7 - f : f) + .5, (flip ? k - 1 : 8 - k) + .5]; };
+export function drawUserArrows(el) {
+  el.querySelector(":scope > .uarrows")?.remove(); const m = userMarks.get(el.id); if (!m || (!m.arrows.length && !m.circles.length)) return; const flip = el.dataset.flip === "true";
+  const defs = Object.entries(UCOL).map(([k, c]) => `<marker id="uah-${k}" markerWidth="4" markerHeight="4" refX="2.4" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4Z" fill="${c}"/></marker>`).join("");
+  const arrows = m.arrows.map(a => { const [x1, y1] = center(a.from, flip), [x2, y2] = center(a.to, flip); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${UCOL[a.color]}" stroke-width=".17" stroke-linecap="round" marker-end="url(#uah-${a.color})"/>`; }).join("");
+  const circles = m.circles.map(c => { const [x, y] = center(c.sq, flip); return `<circle cx="${x}" cy="${y}" r=".43" fill="none" stroke="${UCOL[c.color]}" stroke-width=".07"/>`; }).join("");
+  el.insertAdjacentHTML("beforeend", `<svg class="uarrows" viewBox="0 0 8 8" aria-hidden="true"><defs>${defs}</defs>${circles}${arrows}</svg>`);
+}
+export function clearUserMarks(el) { if (userMarks.delete(el.id)) drawUserArrows(el); }
+export function toggleUserMark(el, from, to, color) { // drawing the same arrow again removes it
+  const m = userMarks.get(el.id) || { sig: el.dataset.psig, arrows: [], circles: [] }; userMarks.set(el.id, m);
+  if (from === to) { const i = m.circles.findIndex(c => c.sq === from && c.color === color); if (i >= 0) m.circles.splice(i, 1); else m.circles.push({ sq: from, color }); }
+  else { const i = m.arrows.findIndex(a => a.from === from && a.to === to && a.color === color); if (i >= 0) m.arrows.splice(i, 1); else m.arrows.push({ from, to, color }); }
+  drawUserArrows(el);
+}
 // Piece art: "cburnett" = the classic Wikipedia/Lichess images in assets/pieces/cburnett/ (run `npm run pieces`); if they are missing the built-in vector set is used.
 const ext = config.pieceExt || "svg"; let imgFailed = false;
 const useImg = () => (document.documentElement.dataset.pieces || "cburnett") === "cburnett" && !imgFailed;
@@ -23,7 +40,7 @@ export function renderBoard(el, { chess, flip = false, last = null, arrow = null
     let h = ""; for (let r = 0; r < 8; r++) { h += '<div class="rw" role="row">'; for (let f = 0; f < 8; f++) { const rr = flip ? 7 - r : r, ff = flip ? 7 - f : f; h += `<div class="sq" data-sq="${files[ff] + (8 - rr)}" role="gridcell"></div>`; } h += "</div>"; }
     el.innerHTML = h; el.dataset.flip = String(flip); el.setAttribute("role", "grid"); el.setAttribute("aria-label", "Chessboard. Use the arrow keys to move between squares and Enter to select or move.");
   }
-  const rows = chess.board(), fs = focusMemo.get(el.id) || (flip ? "e8" : "e1"), im = useImg();
+  const rows = chess.board(), fs = focusMemo.get(el.id) || (flip ? "e8" : "e1"), im = useImg(), psig = rows.map(r => r.map(p => p ? p.color + p.type : "-").join("")).join("/");
   el.querySelectorAll(".sq").forEach((d, i) => {
     const sq = d.dataset.sq, ff = files.indexOf(sq[0]), rr = 8 - +sq[1], p = rows[rr][ff], r = Math.floor(i / 8), f = i % 8, hit = targets.includes(sq), b = badge && badge.sq === sq ? badge : null;
     const cls = ["sq", (rr + ff) % 2 ? "dk" : "lt", last && (last.from === sq || last.to === sq) ? "last" : "", selected === sq ? "sel" : "", hit ? "tgt" : "", p && hit ? "cap" : "", ...marks.filter(m => m.sq === sq).map(m => "mk-" + m.cls)].filter(Boolean).join(" ");
@@ -35,4 +52,5 @@ export function renderBoard(el, { chess, flip = false, last = null, arrow = null
   el.querySelector(":scope > .arrow")?.remove();
   if (arrow) { const c = sq => { const f = files.indexOf(sq[0]), k = +sq[1]; return [(flip ? 7 - f : f) + .5, (flip ? k - 1 : 8 - k) + .5]; }, [x1, y1] = c(arrow.from), [x2, y2] = c(arrow.to);
     el.insertAdjacentHTML("beforeend", `<svg class="arrow" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="ah" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4Z" fill="currentColor"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width=".18" stroke-linecap="round" marker-end="url(#ah)" opacity=".85"/></svg>`); }
+  el.dataset.psig = psig; const um = userMarks.get(el.id); if (um && um.sig !== psig) userMarks.delete(el.id); drawUserArrows(el);
 }

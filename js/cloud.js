@@ -2,7 +2,7 @@
 import * as auth from "./auth.js";
 import { store } from "./store.js";
 import * as db from "./db.js";
-const PREFS = ["accounts", "puzzleElo", "theme", "opLog", "puzLog", "pzProgress", "board", "sound"];
+export const PREFS = ["accounts", "puzzleElo", "theme", "opLog", "puzLog", "pzProgress", "board", "sound", "planCustom"];
 let timer = null, running = false; const dirty = new Set();
 export const enabled = () => auth.cloudActive() && auth.getUser()?.mode === "cloud";
 export const lastSync = () => store.get("cloudSyncedAt", 0);

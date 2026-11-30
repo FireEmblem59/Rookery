@@ -1,11 +1,12 @@
 import { esc, BULB, SEARCH } from "../util.js";
 import { Chess } from "../chesslib.js";
 import { renderBoard } from "../board.js";
-import { bindBoard } from "../boardio.js";
+import { bindBoard, setArrowMode, isArrowMode } from "../boardio.js";
 import { withUser } from "../pgn.js";
 import { TAGS, grade, isDue, status, dueText, estimateRating, eloUpdate } from "../puzzles.js";
 import { ensureProcessed, getEngine } from "../analyzer.js";
-import { moverWp, score, pvToSan, fmtPv, fmtEval } from "../review.js";
+import { moverWp, score, pvToSan, fmtPv, fmtEval, wp, posScore, fmtPos } from "../review.js";
+import { toast } from "../ui.js";
 import { ownRating } from "../performance.js";
 import { explainLine } from "../explain.js";
 import { touch } from "../cloud.js";
@@ -26,7 +27,7 @@ export default async function puzzlesView(el, ctx) {
     try { await ensureProcessed(gm.get(legacy[i].id), legacy[i], gm.get(legacy[i].id).color); } catch (e) { console.warn(e); }
   }
   let list = await db.allPuzzles(), tag = ctx.arg && TAGS[ctx.arg] ? ctx.arg : "", cur = null, chess = null, step = 0, um = 0, sel = null, state = "solving", failed = false, hinted = false, last = null, practice = false, alt = false, lastDelta = 0;
-  let marks = [], rk = null, ana = null, engine = null, refut = null, preview = null, previewLast = null; const whyCache = new Map();
+  let marks = [], rk = null, ana = null, engine = null, refut = null, preview = null, previewLast = null, am = null; // am = analysis mode state const whyCache = new Map();
   let userElo = store.get("puzzleElo", null) || { r: ownRating(games) || 1200, n: 0 };
   const prog = store.get("pzProgress", {}); let merged = false;
   for (const p of list) { const g = prog[p.id]; if (g && p.attempts === 0 && g.attempts > 0) { Object.assign(p, { srs: g.srs, attempts: g.attempts, solved: g.solved, rating: g.rating, done: g.done }); merged = true; } }
@@ -40,7 +41,7 @@ export default async function puzzlesView(el, ctx) {
     practice = !due.length; if (due.length) return due[0]; if (!pl.length) return null;
     const near = pl.filter(p => Math.abs(p.rating - userElo.r) <= 250), c = near.length ? near : pl; return c[Math.floor(Math.random() * c.length)];
   }
-  function load(p) { cur = p; chess = p ? new Chess(p.fen) : null; step = 0; um = 0; sel = null; state = "solving"; failed = false; hinted = false; last = null; alt = false; marks = []; rk = null; ana = null; refut = null; preview = null; draw(); }
+  function load(p) { cur = p; chess = p ? new Chess(p.fen) : null; step = 0; um = 0; sel = null; state = "solving"; failed = false; hinted = false; last = null; alt = false; marks = []; rk = null; ana = null; refut = null; preview = null; am = null; setArrowMode(false); draw(); }
   const save = p => { list[list.findIndex(x => x.id === p.id)] = p; cur = p; db.putPuzzles([p]); };
   function finish(ok) { // first attempt only: updates spaced repetition AND both Elo ratings
     const u = eloUpdate(userElo, cur, ok); userElo = u.user; store.set("puzzleElo", userElo); lastDelta = u.delta;
@@ -58,6 +59,7 @@ export default async function puzzlesView(el, ctx) {
   const sign = n => (n >= 0 ? "+" : "") + n, over = () => state === "solved" || state === "shown";
 
   function side() {
+    if (am) return anaSide();
     const chips = cur.tags.map(t => `<span class="chip">${TAGS[t]}</span>`).join(" "), g = gm.get(cur.gameId), rt = `<span class="chip rt">Rating ${cur.rating}</span>`;
     if (state === "checking") return `<h2>${cur.color === "w" ? "White" : "Black"} to move</h2><p class="muted"><span class="spin"></span> ${engine ? "The engine is checking your move and choosing the opponent’s reply…" : "Thinking…"}</p>`;
     if (state === "solving" || state === "wrong") return `<p class="muted fine">${practice ? "Nothing is due: practicing a puzzle near your level." : "Due for review."}</p><h2>${cur.color === "w" ? "White" : "Black"} to move</h2>
@@ -81,11 +83,16 @@ export default async function puzzlesView(el, ctx) {
     const rows = list.filter(p => !tag || p.tags.includes(tag)).sort((a, b) => (a.done - b.done) || a.srs.due - b.srs.due).slice(0, 60);
     q("#body").innerHTML = `<section class="card"><div class="tiles">${tile("Your puzzle rating", userElo.r, userElo.n < 20 ? '<span class="chip">Provisional</span>' : "")}${tile("Due now", due)}${tile("New", fresh)}${tile("Learned", learned)}${tile("Success rate", att ? Math.round(sol / att * 100) + "%" : "–")}</div></section>
       <div class="seg tags">${[["", "All"], ...Object.entries(TAGS)].filter(([k]) => cnt[k]).map(([k, t]) => `<button data-tag="${k}" aria-pressed="${k === tag}">${t} (${cnt[k]})</button>`).join("")}</div>
-      ${cur ? `<div class="pz"><div class="pz-board"><div id="pboard" class="bd"></div></div><div class="card pz-side">${side()}</div></div>` : `<div class="card empty"><h2>All done here</h2><p class="muted">No unfinished puzzles in this category.</p></div>`}
+      ${cur ? `<div class="pz"><div class="pz-board"><div class="rv-bw"><div class="evalbar" ${am ? "" : "hidden"}><div id="pebw"></div></div><div id="pboard" class="bd"></div></div></div><div class="card pz-side">${side()}</div></div>` : `<div class="card empty"><h2>All done here</h2><p class="muted">No unfinished puzzles in this category.</p></div>`}
       <section class="card flush"><div class="sumrow"><strong>${rows.length}</strong> <span class="muted">puzzles shown, due first</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Position</th><th>Rating</th><th>Moves</th><th>Category</th><th>Status</th><th>Next review</th><th>Record</th></tr></thead><tbody>
       ${rows.map(p => { const g = gm.get(p.gameId); return `<tr class="clk" data-pid="${esc(p.id)}"><td class="nw">${g?.opp ? "vs " + esc(g.opp) : "Game"} · move ${Math.ceil(p.ply / 2)}</td><td><strong>${p.rating}</strong></td><td>${p.steps || 1}</td><td>${p.tags.slice(0, 2).map(t => `<span class="chip">${TAGS[t]}</span>`).join(" ")}</td><td><span class="pill ${SP[status(p)]}">${status(p)}</span></td><td class="muted">${dueText(p)}</td><td class="muted">${p.solved}/${p.attempts}</td></tr>`; }).join("")}</tbody></table></div></section>`;
-    if (cur) { const g = preview || shown(), play = (state === "solving" || state === "wrong") && !preview, mk = [...marks, ...(over() ? whyOf().marks : [])];
-      renderBoard(q("#pboard"), { chess: g, flip: cur.color === "b", last: preview ? previewLast : rk === null ? last : null, selected: play ? sel : null, targets: play && sel ? chess.moves({ square: sel, verbose: true }).map(m => m.to) : [], marks: mk, arrow: state === "shown" && rk === 0 ? mv(cur.solution[0]) : null }); }
+    if (cur) {
+      const g = am ? am.chess : preview || shown(), play = !am && (state === "solving" || state === "wrong") && !preview, mk = am ? marks : [...marks, ...(over() ? whyOf().marks : [])], best = am ? am.pos?.lines?.[0]?.pv?.[0] : null;
+      renderBoard(q("#pboard"), { chess: g, flip: cur.color === "b", last: am ? am.last : preview ? previewLast : rk === null ? last : null, selected: am ? am.sel : play ? sel : null,
+        targets: am ? (am.sel ? g.moves({ square: am.sel, verbose: true }).map(m => m.to) : []) : play && sel ? chess.moves({ square: sel, verbose: true }).map(m => m.to) : [], marks: mk,
+        arrow: am ? (best && !g.isGameOver() ? mv(best) : null) : state === "shown" && rk === 0 ? mv(cur.solution[0]) : null });
+      if (am) q("#pebw").style.height = (am.pos ? wp(posScore(am.pos)) : 50) + "%";
+    }
   }
   async function attempt(from, to) {
     const m = chess.moves({ square: from, verbose: true }).find(x => x.to === to); if (!m) return false;
@@ -111,33 +118,60 @@ export default async function puzzlesView(el, ctx) {
       const p = new Chess(t.fen()), m = p.move(mv(u)); preview = p; previewLast = { from: u.slice(0, 2), to: u.slice(2, 4) }; refut = `After that, the opponent plays ${m.san}.`; draw(); await sleep(1700);
     } catch { /* no refutation available */ } finally { if (cur === mine) { preview = null; draw(); } }
   }
-  async function analyzeHere() {
-    const fen = shown().fen(); ana = { busy: true, fen }; draw();
-    try { if (!engine) throw new Error("The engine is not available (see vendor/README.md)."); ana = { fen, lines: await engine.analyze(fen, { depth: 14, multipv: 3 }) }; } catch (e) { ana = { fen, err: e.message }; } draw();
+  // ---- analysis mode: eval bar + play any move, the engine analyzes each new position ----
+  function startAnalysis() {
+    if (!engine) { toast("The engine is not available (see vendor/README.md).", "error"); return; }
+    const g = shown(); am = { chess: new Chess(g.fen()), start: g.fen(), moves: [], pos: null, last: null, sel: null, tok: 0 }; marks = []; anaRun();
+  }
+  async function anaRun() {
+    const a = am, t = ++a.tok, g = a.chess; a.pos = null;
+    if (g.isGameOver()) { a.pos = { terminal: g.isCheckmate() ? (g.turn() === "w" ? -2000 : 2000) : 0 }; draw(); return; }
+    draw(); try { const lines = await engine.analyze(g.fen(), { depth: 14, multipv: 3 }); if (am === a && t === a.tok) { a.pos = { lines }; draw(); } } catch { /* engine busy or stopped */ }
+  }
+  function anaMove(from, to) {
+    const m = am.chess.moves({ square: from, verbose: true }).find(x => x.to === to); if (!m) return false;
+    const made = am.chess.move({ from, to, promotion: m.promotion ? "q" : undefined }); am.moves.push(made.san); am.last = { from, to }; am.sel = null; marks = []; anaRun(); return true;
+  }
+  function anaPlayLine(li, mi) {
+    for (const u of am.pos.lines[li].pv.slice(0, mi + 1)) { try { const m = am.chess.move(mv(u)); am.moves.push(m.san); am.last = { from: u.slice(0, 2), to: u.slice(2, 4) }; } catch { break; } } am.sel = null; anaRun();
+  }
+  function anaUndo() { if (!am.moves.length) return; am.chess.undo(); am.moves.pop(); am.last = null; am.sel = null; anaRun(); }
+  function anaSide() {
+    const pos = am.pos, fen = am.chess.fen(), ev = pos ? fmtPos(pos) : "…";
+    const lines = !pos ? '<p class="muted"><span class="spin"></span> Analyzing…</p>' : pos.terminal !== undefined ? `<p>Game over: ${fmtPos(pos)}</p>`
+      : pos.lines.map((l, li) => { let mi = -1; return `<div class="pvline"><span class="ev">${fmtEval(l)}</span><div>${fmtPv(fen, pvToSan(fen, l.pv, 8)).split(" ").map(t => /^\d+(\.|…)/.test(t) ? `<span class="muted">${t}</span>` : `<button class="pvm" data-apv="${li}:${++mi}">${esc(t)}</button>`).join(" ")}</div></div>`; }).join("");
+    return `<h2>Analysis</h2><p class="muted fine">Make any move on the board and the engine analyzes the new position, so you can see what it would play. Click a move in a line to play it.</p>
+      <div class="runrow"><span class="evchip" title="Evaluation from White’s side">${ev}</span><span class="muted fine">${esc(am.moves.length ? fmtPv(am.start, am.moves) : "Start position")}</span></div>${lines}
+      <div class="nav-row"><button class="sm" data-act="aundo" ${am.moves.length ? "" : "disabled"}>↶ Undo</button><button class="sm" data-act="areset">Reset</button><button class="sm tog" id="arrowbtn" aria-pressed="${isArrowMode()}" title="Left-drag draws arrows. Right-drag always does.">Arrows</button><button class="sm primary" data-act="aexit">Back to the puzzle</button></div>`;
   }
   function act(a) {
     if (a === "show") { state = "shown"; rk = 0; if (!failed) { failed = true; finish(false); } draw(); }
     else if (a === "skip" || a === "next") load(pick(cur));
     else if (a === "done") { save({ ...cur, done: true }); load(pick(cur)); }
     else if (a === "hint") { hinted = true; const u = cur.solution[step] || cur.solution[0]; marks = [{ sq: u.slice(0, 2), cls: "hint" }]; draw(); }
-    else if (a === "ana") analyzeHere();
+    else if (a === "ana") startAnalysis();
+    else if (a === "aundo") anaUndo();
+    else if (a === "areset") { am.chess = new Chess(am.start); am.moves = []; am.last = null; am.sel = null; anaRun(); }
+    else if (a === "aexit") { am = null; marks = []; setArrowMode(false); draw(); }
   }
   bindBoard(el, "#pboard", {
-    own: sq => cur && !preview && (state === "solving" || state === "wrong") && chess.get(sq)?.color === chess.turn(),
-    sel: () => sel, select: sq => { sel = sq; marks = []; draw(); },
-    targets: () => sel ? chess.moves({ square: sel, verbose: true }).map(m => m.to) : [],
-    move: attempt, flash: (sq, cls) => { marks = [{ sq, cls }]; sel = null; draw(); }
+    own: sq => am ? am.chess.get(sq)?.color === am.chess.turn() : cur && !preview && (state === "solving" || state === "wrong") && chess.get(sq)?.color === chess.turn(),
+    sel: () => am ? am.sel : sel, select: sq => { if (am) am.sel = sq; else sel = sq; marks = []; draw(); },
+    targets: () => { const g = am ? am.chess : chess, s = am ? am.sel : sel; return s ? g.moves({ square: s, verbose: true }).map(m => m.to) : []; },
+    move: (f, t) => am ? anaMove(f, t) : attempt(f, t), flash: (sq, cls) => { marks = [{ sq, cls }]; if (am) am.sel = null; else sel = null; draw(); }
   });
   el.addEventListener("click", e => {
-    const t = e.target.closest("[data-tag],[data-act],[data-rk],tr[data-pid]"); if (!t) return;
+    const t = e.target.closest("[data-tag],[data-act],[data-rk],[data-apv],#arrowbtn,tr[data-pid]"); if (!t) return;
     if (t.dataset.tag !== undefined) { tag = t.dataset.tag; load(pick()); }
     else if (t.dataset.act) act(t.dataset.act);
+    else if (t.dataset.apv) { const [li, mi] = t.dataset.apv.split(":").map(Number); anaPlayLine(li, mi); }
+    else if (t.id === "arrowbtn") { setArrowMode(!isArrowMode()); draw(); }
     else if (t.dataset.rk) { const n = cur.solution.length, c = rk === null ? n : rk; rk = { start: 0, back: Math.max(0, c - 1), fwd: Math.min(n, c + 1), end: n }[t.dataset.rk]; ana = null; draw(); }
     else if (t.dataset.pid) { load(list.find(p => p.id === t.dataset.pid)); window.scrollTo({ top: 0, behavior: "smooth" }); }
   });
   offKeys?.(); const key = e => {
     if (!el.isConnected) { offKeys?.(); return; } if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !cur) return;
-    if (e.key === "Enter" && over()) { e.preventDefault(); act("next"); } else if ((e.key === "h" || e.key === "H") && (state === "solving" || state === "wrong")) act("hint");
+    if (e.key === "Enter" && over() && !am) { e.preventDefault(); act("next"); } else if ((e.key === "h" || e.key === "H") && !am && (state === "solving" || state === "wrong")) act("hint");
   };
   document.addEventListener("keydown", key); offKeys = () => document.removeEventListener("keydown", key);
   load(pick());

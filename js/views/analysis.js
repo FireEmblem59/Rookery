@@ -2,8 +2,9 @@ import { esc, fmtTC } from "../util.js";
 import { Chess } from "../chesslib.js";
 import { getEngine, persist } from "../analyzer.js";
 import { renderBoard } from "../board.js";
-import { bindBoard } from "../boardio.js";
+import { bindBoard, setArrowMode, isArrowMode } from "../boardio.js";
 import { explainLine } from "../explain.js";
+import { createExplorer } from "../explorer.js";
 import { withUser } from "../pgn.js";
 import { downloadText, fmtDate } from "../util.js";
 import { toast } from "../ui.js";
@@ -14,7 +15,7 @@ let offKeys = null;
 const mvOf = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 
 export default async function analysis(el, ctx) {
-  const { db, store } = ctx, id = ctx.arg;
+  const { db, store } = ctx, id = ctx.arg; setArrowMode(false);
   const head = `<header class="ph"><div><h1>Game review</h1><p class="muted" id="hdr"></p></div><div class="ph-actions"><button id="expg" hidden>Export PGN</button><a class="btn" href="#/games">← My games</a></div></header>`;
   if (!id) {
     const rec = withUser([...(await db.all())].sort((a, b) => b.ts - a.ts).slice(0, 8), store.get("accounts", {}));
@@ -27,15 +28,16 @@ export default async function analysis(el, ctx) {
   const hist = base.history({ verbose: true }); if (!hist.length) return fail("This game has no moves to analyze.");
   const n = hist.length, fens = [hist[0].before, ...hist.map(m => m.after)], info = withUser([game], store.get("accounts", {}))[0];
   let ply = 0, positions = new Array(n + 1).fill(null), reviews = null, sum = null, sand = null, sel = null, busy = false, cancel = false, engine = null, engineErr = "", progress = 0, runErr = "", puzzleMsg = null, marks = [], bookName = "", tok = 0;
-  const flip = { v: info.color === "black" };
+  { const r = info.color === "white" ? game.whiteElo : info.color === "black" ? game.blackElo : 0; if (r) store.set("myRating", r); }
+  const flip = { v: info.color === "black" }; let xp = null;
   const saved = await db.getAnalysis(id);
   if (saved && saved.depth === DEPTH && saved.positions.length === n + 1) { positions = saved.positions; reviews = reviewGame(hist, positions); sum = summarize(reviews); }
 
   el.innerHTML = head + `<div class="rv"><div class="rv-left"><div class="pl" id="ptop"></div>
     <div class="rv-bw"><div class="evalbar" aria-hidden="true"><div id="ebw"></div></div><div id="board" class="bd"></div></div><div class="pl" id="pbot"></div>
     <div class="ctrl"><div class="btns"><button data-nav="start" aria-label="First position">⏮</button><button data-nav="prev" aria-label="Previous move">◀</button><button data-nav="next" aria-label="Next move">▶</button><button data-nav="end" aria-label="Last position">⏭</button></div>
-      <span class="evchip" id="evchip" title="Evaluation from White’s side"></span><button class="sm ghost" id="flip">⇅ Flip</button></div><p class="muted fine kbd">Tip: use ← → on your keyboard.</p></div>
-    <div class="rv-right"><div id="run" class="card compact"></div><div id="info" class="card"></div><div class="card"><h2>Evaluation</h2><div id="graph"></div></div><div id="lines" class="card"></div>
+      <span class="evchip" id="evchip" title="Evaluation from White’s side"></span><button class="sm ghost" id="flip">⇅ Flip</button><button class="sm ghost tog" id="arrowbtn" aria-pressed="false" title="Left-drag draws arrows. Right-drag always does.">Arrows</button></div><p class="muted fine kbd">Tip: use ← → on your keyboard.</p></div>
+    <div class="rv-right"><div id="run" class="card compact"></div><div id="info" class="card"></div><div class="card"><h2>Evaluation</h2><div id="graph"></div></div><div id="lines" class="card"></div><div id="xplr" class="card"></div>
     <div id="moves" class="card"></div><div id="stats" class="card"></div><div id="crit" class="card"></div>
     <details class="card"><summary>How moves are classified</summary><p class="muted">Each move is compared with Stockfish’s best line at depth ${DEPTH}, using win chance (%) for the player who moved. Loss = win chance before minus after.
     <strong>Best</strong>: the engine’s first choice. <strong>Great</strong>: best move, and the second-best line is at least ${THRESH.greatGap}% worse. <strong>Excellent</strong>: loss ≤ ${THRESH.excellent}%. <strong>Good</strong>: ≤ ${THRESH.good}%. <strong>Inaccuracy</strong>: ≤ ${THRESH.inaccuracy}%. <strong>Mistake</strong>: ≤ ${THRESH.mistake}%. <strong>Blunder</strong>: more.
@@ -95,8 +97,8 @@ export default async function analysis(el, ctx) {
     if (!reviews) { q("#stats").innerHTML = `<h2>Game statistics</h2><p class="muted">Available after the analysis completes.</p>`; q("#crit").innerHTML = ""; return; }
     const s = sum, nm = c => esc(c === "w" ? game.white : game.black), ph = x => x.n ? x.acc.toFixed(0) + "%" : "–";
     q("#stats").innerHTML = `<h2>Game statistics</h2><div class="accrow">${["w", "b"].map(c => `<div><span class="big">${s[c].accuracy.toFixed(1)}%</span><span class="muted">${nm(c)}</span></div>`).join("")}</div>
-      <table class="ctab"><thead><tr><th></th><th>${nm("w")}</th><th>${nm("b")}</th></tr></thead><tbody>${[["o", "Opening"], ["m", "Middlegame"], ["e", "Endgame"]].map(([k, t]) => `<tr><td>${t} accuracy</td><td>${ph(s.w.phase[k])}</td><td>${ph(s.b.phase[k])}</td></tr>`).join("")}${CLASSES.map(c => `<tr><td><span class="cls-${c} lbl"><i class="dotc"></i>${c}</span></td><td>${s.w.counts[c]}</td><td>${s.b.counts[c]}</td></tr>`).join("")}
-      <tr class="sep"><td title="Average centipawn loss per move">Avg. cp loss</td><td>${s.w.acpl.toFixed(0)}</td><td>${s.b.acpl.toFixed(0)}</td></tr></tbody></table>
+      <div class="tbl-wrap"><table class="ctab"><thead><tr><th></th><th>${nm("w")}</th><th>${nm("b")}</th></tr></thead><tbody>${[["o", "Opening"], ["m", "Middlegame"], ["e", "Endgame"]].map(([k, t]) => `<tr><td>${t} accuracy</td><td>${ph(s.w.phase[k])}</td><td>${ph(s.b.phase[k])}</td></tr>`).join("")}${CLASSES.map(c => `<tr><td><span class="cls-${c} lbl"><i class="dotc"></i>${c}</span></td><td>${s.w.counts[c]}</td><td>${s.b.counts[c]}</td></tr>`).join("")}
+      <tr class="sep"><td title="Average centipawn loss per move">Avg. cp loss</td><td>${s.w.acpl.toFixed(0)}</td><td>${s.b.acpl.toFixed(0)}</td></tr></tbody></table></div>
       <p class="muted fine">${n} half-moves · opening: ${esc(game.opening || game.eco || "unknown (not in the PGN headers)")}. Centipawn loss is capped at 1000 per move. No performance rating is shown: one game is not enough data.</p>`;
     const crit = reviews.filter(r => ["Brilliant", "Great", "Mistake", "Blunder"].includes(r.cls));
     q("#crit").innerHTML = `<h2>Critical moments</h2>` + (crit.length ? `<ul class="list">${crit.map(r => `<li><button class="mv cls-${r.cls}" data-ply="${r.ply}">${num(r.ply)} ${esc(r.san)}</button><span class="badge cls-${r.cls}">${r.cls}</span><span class="muted fine">${r.loss > 0.5 ? "−" + r.loss.toFixed(0) + "% win chance" : ""}</span></li>`).join("")}</ul>` : `<p class="muted">No mistakes, blunders or standout moves.</p>`);
@@ -108,7 +110,7 @@ export default async function analysis(el, ctx) {
     else b.innerHTML = full ? `<div class="runrow"><span class="done">✓ Analysis complete</span><span class="muted fine">Stockfish · depth ${DEPTH}${puzzleMsg ? ` · ${puzzleMsg} new puzzle${puzzleMsg === 1 ? "" : "s"}` : ""}</span><button class="sm ghost" id="go">Re-run</button></div>${runErr ? `<p class="err">${esc(runErr)}</p>` : ""}`
       : `<div class="runrow"><div><strong>Ready to analyze</strong><p class="muted fine">Takes roughly ${Math.max(5, Math.round(n * 0.4))} seconds or more.</p></div><button class="primary" id="go">Analyze game</button></div>${runErr ? `<p class="err">${esc(runErr)}</p>` : ""}`;
   }
-  const drawAll = () => { drawPlayers(); drawBoard(); drawInfo(); drawLines(); drawMoves(); drawGraph(); drawRun(); drawStats(); };
+  const drawAll = () => { drawPlayers(); drawBoard(); drawInfo(); drawLines(); drawMoves(); drawGraph(); drawRun(); drawStats(); xp?.refresh(); };
 
   async function run() {
     busy = true; cancel = false; runErr = ""; puzzleMsg = null; progress = 0; positions = new Array(n + 1).fill(null); reviews = null; sum = null; sand = null; drawAll();
@@ -142,11 +144,15 @@ export default async function analysis(el, ctx) {
     else if (t.dataset.ply) setPly(+t.dataset.ply);
     else if (t.dataset.pv && canExplore()) { const [li, mi] = t.dataset.pv.split(":").map(Number); playOnSand(curPos().lines[li].pv.slice(0, mi + 1)); }
     else if (t.id === "back") setPly(sand.base);
+    else if (t.id === "arrowbtn") { setArrowMode(!isArrowMode()); t.setAttribute("aria-pressed", isArrowMode()); }
     else if (t.id === "flip") { flip.v = !flip.v; drawPlayers(); drawBoard(); }
     else if (t.id === "go") run();
     else if (t.id === "cancel") { cancel = true; engine?.stop(); }
   });
   el.addEventListener("click", e => { const r = e.target.closest("#gclick"); if (r) { const b = r.getBoundingClientRect(); setPly(Math.round((e.clientX - b.left) / b.width * n)); } });
+  xp = createExplorer({ root: el, Chess, getFen: () => curFen(), getPly: () => sand ? sand.base + sand.sans.length : ply,
+    getPlayed: () => !sand && ply < n ? hist[ply].from + hist[ply].to + (hist[ply].promotion || "") : null,
+    loadGames: async () => withUser(await db.all(), store.get("accounts", {})), onPick: u => playOnSand([u]) });
   bindBoard(el, "#board", {
     own: sq => canExplore() && (c => c.get(sq)?.color === c.turn())(new Chess(curFen())), sel: () => sel, select: sq => { sel = sq; marks = []; drawBoard(); },
     targets: () => sel ? new Chess(curFen()).moves({ square: sel, verbose: true }).map(m => m.to) : [],

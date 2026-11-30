@@ -12,3 +12,7 @@ test("weekly plan: progress from this week's logs", () => {
   const w = S.findWeaknesses({ games, metrics, revs, puzzles }), p = S.buildPlan({ weak: w, puzzles, reps: [], unanalyzed: 3, analyzedWeek: 1, puzLog: { "2026-11-27": { a: 4, tags: { endgame: 4 } } }, opLog: {}, now: Date.parse("2026-11-27T12:00:00Z") });
   assert.deepEqual([p.days[0], p.days[6]], ["2026-11-23", "2026-11-29"]); const e = p.items.find(i => i.id === "t-phase-e"); assert.deepEqual([e.target, e.done], [10, 4]); assert.ok(p.items.find(i => i.id === "analyze")); });
 test("accuracy trend", () => { const a = (n, v) => Array(n).fill(0).map((_, i) => ({ g: { ts: i }, m: { acc: i < n / 2 ? v : v + 5 } })); assert.equal(S.trend(a(20, 70)).delta, 5); assert.equal(S.trend(a(4, 70)), null); });
+test("custom plan tasks: weekly ones repeat, one-off ones stay in their week, progress is per week", () => {
+  const t = [{ id: "a", title: "Read", target: 2, repeat: true, week: "2026-11-23", prog: { "2026-11-23": 2 } }, { id: "b", title: "Match", target: 1, repeat: false, week: "2026-11-23", prog: {} }];
+  assert.deepEqual(S.customForWeek(t, "2026-11-23").map(x => [x.id, x.done]), [["a", 2], ["b", 0]]);
+  assert.deepEqual(S.customForWeek(t, "2026-11-30").map(x => [x.id, x.done]), [["a", 0]]); });

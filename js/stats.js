@@ -75,3 +75,5 @@ export function buildPlan({ weak, puzzles, reps, unanalyzed, analyzedWeek, puzLo
   if (unanalyzed > 0) push({ id: "analyze", title: `Analyze ${Math.min(5, unanalyzed)} more recent games`, kind: "games", target: Math.min(5, unanalyzed), href: "#/games", why: "More analyzed games make this plan more accurate" });
   return { days, items: items.slice(0, 6) };
 }
+// Tasks the user writes themselves. A task is weekly (repeat) or belongs to one week; progress is kept per week.
+export const customForWeek = (tasks, weekKey) => tasks.filter(t => t.repeat || t.week === weekKey).map(t => ({ ...t, done: t.prog?.[weekKey] || 0 }));

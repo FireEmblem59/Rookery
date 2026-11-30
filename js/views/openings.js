@@ -1,5 +1,7 @@
 import { esc, downloadText, BULB, COMMENT } from "../util.js";
 import { play } from "../sound.js";
+import { createExplorer } from "../explorer.js";
+import { withUser } from "../pgn.js";
 import { Chess } from "../chesslib.js";
 import { renderBoard } from "../board.js";
 import { bindBoard } from "../boardio.js";
@@ -16,7 +18,7 @@ let offKeys = null;
 export default async function openings(el, ctx) {
   const { db, store } = ctx; let reps = await db.allReps();
   const sortReps = () => reps.sort((a, b) => (a.folder || "").localeCompare(b.folder || "") || a.name.localeCompare(b.name)); sortReps();
-  let tab = "rep", mode = "list", sel = null, book = null;
+  let tab = "rep", mode = "list", sel = null, book = null, xp = null;
   const rep = () => reps.find(r => r.id === sel), q = s => el.querySelector(s);
   const save = r => { r.updatedAt = Date.now(); touch("rep:" + r.id); return db.putRep(r); };
   const ed = { fens: [START], moves: [], i: 0, sq: null, add: true, marks: [], undo: null }, resetEd = () => Object.assign(ed, { fens: [START], moves: [], i: 0, sq: null, marks: [], undo: null });
@@ -75,9 +77,10 @@ export default async function openings(el, ctx) {
       <div><div class="card pz-side"><h2>${turn === "w" ? "White" : "Black"} to move ${turn === r.color ? "(you)" : "(opponent)"}</h2>${nameChip(fen)}<p class="muted fine">${esc(fmtLine(ed.moves.slice(0, ed.i).map(m => m.san)) || "Starting position")}</p>
         ${moves.length ? `<ul class="list">${moves.map((m, i) => `<li><button class="pvm" data-pm="${i}">${i === 0 ? "★ " : ""}${esc(m.san)}</button><input class="cm" data-cm="${i}" value="${esc(m.comment || "")}" placeholder="Why this move?" aria-label="Comment on ${esc(m.san)}"><button class="sm ghost" data-dm="${i}" aria-label="Delete ${esc(m.san)}">✕</button></li>`).join("")}</ul>` : `<p class="muted">No move in your repertoire here yet. ${ed.add ? "Play a move on the board to add it." : "Turn on “Add the moves I play” to build the line."}</p>`}
         <label for="pc">Notes on this position</label><textarea id="pc" rows="3" placeholder="Plans, ideas, traps…">${esc(pos?.comment || "")}</textarea></div>
-      <div class="card"><h2>All lines</h2><div class="tree">${treeHtml(r)}</div><p class="muted fine">Click any move to jump there. A speech-bubble marks moves with a comment.</p></div></div></div>`;
+      <div id="xplr" class="card"></div><div class="card"><h2>All lines</h2><div class="tree">${treeHtml(r)}</div><p class="muted fine">Click any move to jump there. A speech-bubble marks moves with a comment.</p></div></div></div>`;
     const lm = ed.i ? ed.moves[ed.i - 1] : null, c = new Chess(fen);
     renderBoard(q("#eboard"), { chess: c, flip: r.color === "b", last: lm ? mv(lm.uci) : null, selected: ed.sq, marks: ed.marks, targets: ed.sq ? c.moves({ square: ed.sq, verbose: true }).map(m => m.to) : [] });
+    xp?.refresh();
   }
   const readText = async (t, f) => { const file = q(f)?.files[0]; return file ? await file.text() : (q(t)?.value || ""); };
   const importMsg = res => `Imported ${res.added} new move${res.added === 1 ? "" : "s"} from ${res.games} game${res.games === 1 ? "" : "s"}${res.skipped ? `, ${res.skipped} skipped (illegal moves or custom start)` : ""}.`;
@@ -238,6 +241,7 @@ export default async function openings(el, ctx) {
     else if (t.dataset.cm !== undefined) { pos().moves[+t.dataset.cm].comment = t.value.trim() || undefined; await save(r); toast("Comment saved.", "ok", 1500); }
     else if (t.id === "pc") { pos().comment = t.value.trim() || undefined; await save(r); toast("Notes saved.", "ok", 1500); }
   });
+  xp = createExplorer({ root: el, Chess, getFen: () => ed.fens[ed.i], getPly: () => ed.i, loadGames: async () => withUser(await db.all(), store.get("accounts", {})), onPick: u => { if (mode === "edit" && edMove(u.slice(0, 2), u.slice(2, 4))) draw(); } });
   el.addEventListener("input", e => { if (e.target.id === "lq") { lib.q = e.target.value; q(".libl").innerHTML = libHtml(); q("#lcount").textContent = libCount(); } });
   bindBoard(el, "#eboard", {
     own: sq => mode === "edit" && rep() && (c => c.get(sq)?.color === c.turn())(new Chess(ed.fens[ed.i])), sel: () => ed.sq, select: sq => { ed.sq = sq; ed.marks = []; draw(); },

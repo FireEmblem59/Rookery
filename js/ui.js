@@ -21,3 +21,13 @@ export const confirmDialog = ({ title, body = "", ok = "Confirm", cancel = "Canc
 export const promptDialog = ({ title, label = "", value = "", ok = "Save" }) => dialog(
   `<form><h2 id="dlg-title">${esc(title)}</h2><label>${esc(label)}<input id="pdv" value="${esc(value)}" autofocus></label><div class="nav-row end"><button type="button" data-c>Cancel</button><button type="submit" class="primary">${esc(ok)}</button></div></form>`,
   null, (d, done) => { d.querySelector("[data-c]").onclick = () => done(null); d.querySelector("form").onsubmit = e => { e.preventDefault(); done(d.querySelector("#pdv").value); }; });
+export const infoDialog = ({ title, html, ok = "Close" }) => dialog(`<h2 id="dlg-title">${esc(title)}</h2>${html}<div class="nav-row end"><button type="button" class="primary" data-c autofocus>${esc(ok)}</button></div>`, true, (d, done) => { d.querySelector("[data-c]").onclick = () => done(true); });
+export const showShortcuts = () => infoDialog({ title: "Keyboard and mouse shortcuts", html: `<table class="tbl kbdtbl"><tbody>
+  <tr><td><kbd>?</kbd></td><td>Show this help</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next move (Game review)</td></tr>
+  <tr><td><kbd>Tab</kbd>, arrows, <kbd>Enter</kbd></td><td>Move around a board and select or move a piece</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Cancel a selection and clear drawn arrows</td></tr>
+  <tr><td><kbd>H</kbd></td><td>Hint in puzzles and opening training</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Next puzzle / continue in training</td></tr>
+  <tr><td>Right-drag</td><td>Draw an arrow (<kbd>Shift</kbd> red, <kbd>Ctrl</kbd> blue, <kbd>Alt</kbd> yellow). Drag back to the same square for a circle</td></tr>
+  <tr><td>Click the board</td><td>Clear drawn arrows</td></tr></tbody></table>` });
