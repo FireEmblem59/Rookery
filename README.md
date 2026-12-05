@@ -11,6 +11,14 @@ Plain HTML, CSS and JavaScript modules. No build step. Works on GitHub Pages.
 
 4. **Piece images (optional)**: `npm run pieces` downloads the classic Wikipedia/Lichess "Cburnett" piece set into `assets/pieces/cburnett/` (crisp images, drawn from files instead of inline shapes). Without them the app uses its built-in vector pieces. Choose the style in Settings. Pieces by Colin M.L. Burnett, GPLv2+ (also GFDL/BSD). Chess.com's piece artwork is proprietary, so it is not used. Run `npm run build` afterwards so the offline cache lists the new files.
 
+### Sign-in goes to localhost? (Google or email link)
+Supabase sends people back to the **Site URL** of your project when the address the app asks for is not in the allowed list. The default Site URL is `http://localhost:3000`, which is why you end up there.
+In Supabase → Authentication → URL Configuration: set **Site URL** to your real site (for example `https://<user>.github.io/<repo>/`) and add every address you use under **Redirect URLs** (for example `https://<user>.github.io/<repo>/**` and `http://127.0.0.1:5500/**` for local testing).
+For Google, the "Authorized redirect URI" in Google Cloud must be `https://<your-project>.supabase.co/auth/v1/callback`. Sign-in uses Google or an email link: no passwords are stored.
+
+## Language
+English and French (Settings or the EN/FR buttons on the home page). French text lives in `js/i18n/fr.js` (one line per string: `English => Français`); `node scripts/i18n-coverage.mjs` lists strings that still lack a translation.
+
 ## Develop and test
 `npm install` then `npm test` (Node 20+). Pure-logic tests always run; tests that need real chess rules run when `chess.js` is installed.
 Serve the folder with any static server (for example `npx serve .`); ES modules do not load from `file://`.

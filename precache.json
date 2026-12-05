@@ -1,5 +1,5 @@
 {
- "version": "mx2w6mny",
+ "version": "mx4xfxkf",
  "files": [
   "./",
   "index.html",
@@ -19,6 +19,8 @@
   "js/engine.js",
   "js/explain.js",
   "js/explorer.js",
+  "js/i18n/fr.js",
+  "js/i18n.js",
   "js/lichessauth.js",
   "js/main.js",
   "js/net.js",

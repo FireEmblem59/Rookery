@@ -4,13 +4,15 @@ import * as cloud from "../cloud.js";
 import { toast, confirmDialog, showShortcuts } from "../ui.js";
 import { play } from "../sound.js";
 import { probePieces } from "../board.js";
+import { lang, setLang } from "../i18n.js";
 import { hasToken, fetchExplorer } from "../explorer.js";
 import { startLogin } from "../lichessauth.js";
 export default function settings(el, ctx) {
   const { user, store, auth, applyTheme } = ctx, bs = () => store.get("board", { theme: "green", coords: true });
   el.innerHTML = `<header class="ph"><div><h1>Settings</h1><p class="muted">Profile, appearance and connected chess accounts.</p></div></header>
   <div class="card"><h2>Profile</h2><label for="nm">Display name</label><input id="nm" value="${esc(user.name)}"><button id="sn">Save name</button> <span id="nmm" class="ok-msg" role="status"></span></div>
-  <div class="card"><h2>Appearance</h2><label for="th">Theme</label><select id="th">${["system", "light", "dark"].map(v => `<option value="${v}" ${store.get("theme", "system") === v ? "selected" : ""}>${v[0].toUpperCase() + v.slice(1)}</option>`).join("")}</select></div>
+  <div class="card"><h2>Appearance</h2><label for="lg">Language</label><select id="lg"><option value="en" ${lang() === "en" ? "selected" : ""}>English</option><option value="fr" ${lang() === "fr" ? "selected" : ""}>Français</option></select>
+    <label for="th">Theme</label><select id="th">${["system", "light", "dark"].map(v => `<option value="${v}" ${store.get("theme", "system") === v ? "selected" : ""}>${v[0].toUpperCase() + v.slice(1)}</option>`).join("")}</select></div>
   <div class="card"><h2>Board and sound</h2><label>Board colors</label><div class="swatches" role="group" aria-label="Board colors">${[["green", "Green", "#6B8F6E", "#E8EBD6"], ["blue", "Blue", "#6e8fb5", "#dfe7ef"], ["wood", "Wood", "#b58863", "#f0d9b5"], ["slate", "Slate", "#7d8590", "#dcdfe3"]].map(([v, t, a, b]) => `<button class="sw ${bs().theme === v ? "on" : ""}" data-bt="${v}" style="--a:${a};--b:${b}" aria-label="${t}" aria-pressed="${bs().theme === v}" title="${t}"></button>`).join("")}</div>
     <label for="ps">Piece style</label><select id="ps"><option value="cburnett" ${(bs().pieces || "cburnett") === "cburnett" ? "selected" : ""}>Classic (Wikipedia set)</option><option value="vector" ${bs().pieces === "vector" ? "selected" : ""}>Simple (built in)</option></select><p class="muted fine" id="psn"></p>
     <div><label class="chk"><input type="checkbox" id="bc" ${bs().coords !== false ? "checked" : ""}> Show coordinates</label></div><div><label class="chk"><input type="checkbox" id="snd" ${store.get("sound", true) ? "checked" : ""}> Play move sounds</label></div></div>
@@ -25,6 +27,7 @@ export default function settings(el, ctx) {
     <div class="nav-row"><button id="bk">Download backup</button><button id="rb">Restore from backup…</button><button id="kb">Keyboard shortcuts</button></div><input id="rf" type="file" accept="application/json,.json" hidden></div>
   <div class="card"><h2>Account</h2><p class="muted">${user.mode === "cloud" ? "Cloud account: " + esc(user.email) : "Local profile: data stays in this browser."}</p><button id="rt">Replay welcome tour</button> <button id="so">Sign out</button></div>`;
   const q = s => el.querySelector(s);
+  q("#lg").onchange = e => { cloud.touch("prefs"); setLang(e.target.value); };
   q("#th").onchange = e => { store.set("theme", e.target.value); cloud.touch("prefs"); applyTheme(); };
   accountsPanel(q("#acc"), ctx);
   q("#sn").onclick = async () => { try { await auth.updateName(q("#nm").value); toast("Name saved.", "ok"); } catch (e) { toast(e.message, "error"); } };

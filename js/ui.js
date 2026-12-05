@@ -6,7 +6,7 @@ export function toast(msg, kind = "info", ms = 3800) {
   setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, ms);
 }
 export function announce(msg) { let r = document.getElementById("sr"); if (!r) { r = document.createElement("div"); r.id = "sr"; r.setAttribute("aria-live", "polite"); r.className = "sr-only"; document.body.append(r); } r.textContent = ""; setTimeout(() => { r.textContent = msg; }, 30); }
-function dialog(html, cancelValue, bind) {
+export function dialog(html, cancelValue, bind) {
   return new Promise(resolve => {
     const d = document.createElement("dialog"); d.className = "dlg"; d.setAttribute("aria-labelledby", "dlg-title"); d.innerHTML = html; document.body.append(d);
     const done = v => { d.close(); d.remove(); resolve(v); };

@@ -1,6 +1,7 @@
 import { PIECES_SPRITE } from "./pieces.js";
 import { config } from "./config.js";
-const NAME = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" }, files = "abcdefgh", focusMemo = new Map();
+import { lang, tr } from "./i18n.js";
+const NAME_FR = { k: "roi", q: "dame", r: "tour", b: "fou", n: "cavalier", p: "pion" }, NAME = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" }, files = "abcdefgh", focusMemo = new Map();
 export const setFocus = (id, sq) => focusMemo.set(id, sq);
 // Arrows and circles the user draws (right-drag, or left-drag in "arrow mode"). Kept per board and cleared when the position changes.
 export const userMarks = new Map(); const UCOL = { green: "#3aa65b", red: "#d64545", blue: "#3b82c4", yellow: "#e8a418" };
@@ -38,13 +39,14 @@ export function renderBoard(el, { chess, flip = false, last = null, arrow = null
   if (!document.getElementById("pieces-sprite")) document.body.insertAdjacentHTML("beforeend", PIECES_SPRITE);
   if (el.dataset.flip !== String(flip) || el.querySelectorAll(".sq").length !== 64) {
     let h = ""; for (let r = 0; r < 8; r++) { h += '<div class="rw" role="row">'; for (let f = 0; f < 8; f++) { const rr = flip ? 7 - r : r, ff = flip ? 7 - f : f; h += `<div class="sq" data-sq="${files[ff] + (8 - rr)}" role="gridcell"></div>`; } h += "</div>"; }
-    el.innerHTML = h; el.dataset.flip = String(flip); el.setAttribute("role", "grid"); el.setAttribute("aria-label", "Chessboard. Use the arrow keys to move between squares and Enter to select or move.");
+    el.innerHTML = h; el.dataset.flip = String(flip); el.setAttribute("role", "grid"); el.setAttribute("aria-label", tr("Chessboard. Use the arrow keys to move between squares and Enter to select or move."));
   }
   const rows = chess.board(), fs = focusMemo.get(el.id) || (flip ? "e8" : "e1"), im = useImg(), psig = rows.map(r => r.map(p => p ? p.color + p.type : "-").join("")).join("/");
   el.querySelectorAll(".sq").forEach((d, i) => {
     const sq = d.dataset.sq, ff = files.indexOf(sq[0]), rr = 8 - +sq[1], p = rows[rr][ff], r = Math.floor(i / 8), f = i % 8, hit = targets.includes(sq), b = badge && badge.sq === sq ? badge : null;
     const cls = ["sq", (rr + ff) % 2 ? "dk" : "lt", last && (last.from === sq || last.to === sq) ? "last" : "", selected === sq ? "sel" : "", hit ? "tgt" : "", p && hit ? "cap" : "", ...marks.filter(m => m.sq === sq).map(m => "mk-" + m.cls)].filter(Boolean).join(" ");
-    const label = `${sq}, ${p ? `${p.color === "w" ? "white" : "black"} ${NAME[p.type]}` : "empty"}${selected === sq ? ", selected" : ""}${hit ? ", legal move" : ""}`;
+    const fr = lang() === "fr", label = fr ? `${sq}, ${p ? `${NAME_FR[p.type]} ${p.color === "w" ? "blanc" : "noir"}` : "vide"}${selected === sq ? ", sélectionnée" : ""}${hit ? ", coup légal" : ""}`
+      : `${sq}, ${p ? `${p.color === "w" ? "white" : "black"} ${NAME[p.type]}` : "empty"}${selected === sq ? ", selected" : ""}${hit ? ", legal move" : ""}`;
     const sig = [cls, label, p ? p.color + p.type : "", b ? b.text + b.cls : "", f === 0, r === 7, sq === fs, im].join("|");
     if (d.dataset.sig === sig) return; d.dataset.sig = sig; d.className = cls; d.setAttribute("aria-label", label); d.tabIndex = sq === fs ? 0 : -1;
     d.innerHTML = (f === 0 ? `<i class="rk">${8 - rr}</i>` : "") + (r === 7 ? `<i class="fl">${files[ff]}</i>` : "") + (p ? `<span class="pc ${p.color}">${pieceHtml(p)}</span>` : "") + (b ? `<b class="cb cls-${b.cls}" aria-hidden="true">${b.text}</b>` : "");

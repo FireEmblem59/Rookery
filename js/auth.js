@@ -58,3 +58,8 @@ export async function finishOnboarding() {
   if (user.mode === "local") store.set("localUser", user);
   emit();
 }
+// Passwordless: an email link signs in (and, when `create` is true, creates the account). No password is ever stored or asked.
+export async function sendLink(email, create, name) {
+  need(); const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: create, emailRedirectTo: location.origin + location.pathname, data: name ? { name } : undefined } });
+  if (error) throw new Error(/signups not allowed/i.test(error.message) ? "NO_ACCOUNT" : error.message);
+}

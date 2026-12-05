@@ -2310,3 +2310,26 @@ kbd { font: inherit; font-size: .8rem; padding: .05rem .4rem; border: 1px solid 
 .xtbl .xcell { width: 100%; }
 tr.played td { background: var(--soft); }
 .ctab th { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- landing page ---- */
+.land { min-height: 100vh; display: flex; flex-direction: column; }
+.land-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.5rem; flex-wrap: wrap; }
+.land-top .brand { padding: 0; }
+.land-nav { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.land-hero { display: grid; grid-template-columns: minmax(280px, 520px) minmax(240px, 400px); gap: 3.5rem; align-items: center; justify-content: center; padding: 2rem 1.5rem 3rem; }
+.land-hero h1 { font-size: 2.6rem; line-height: 1.1; margin-bottom: 1rem; }
+.lead { font-size: 1.1rem; max-width: 50ch; }
+.cta { margin-top: 1.5rem; }
+button.big { padding: .85rem 1.5rem; font-size: 1.05rem; }
+button.wide { width: 100%; }
+.orline { text-align: center; margin: .7rem 0; }
+.feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; max-width: 1040px; width: 100%; margin: 0 auto; padding: 0 1.5rem 2rem; }
+.feat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 1.1rem 1.2rem; box-shadow: var(--sh); }
+.feat h2 { font-size: 1.05rem; }
+.land-foot { text-align: center; padding: 1rem 1.5rem 2rem; margin-top: auto; }
+.dlg #am { min-height: 1.3em; font-size: .9rem; }
+@media (max-width: 800px) {
+  .land-hero { grid-template-columns: 1fr; gap: 1.5rem; }
+  .land-hero h1 { font-size: 2rem; }
+  .hero { max-width: 320px; }
+}

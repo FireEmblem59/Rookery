@@ -4,6 +4,7 @@ import * as cloud from "./cloud.js";
 import { toast, showShortcuts } from "./ui.js";
 import { setArrowMode } from "./boardio.js";
 import { handleRedirect } from "./lichessauth.js";
+import "./i18n.js";
 import { store } from "./store.js";
 import { current, onRoute } from "./router.js";
 import { esc } from "./util.js";
@@ -38,6 +39,7 @@ mq.addEventListener("change", applyTheme);
 const CL = { syncing: "☁ Syncing…", synced: "☁ Synced", error: "☁ Sync problem, retrying" };
 function cloudLabel() { const e = document.getElementById("cloudst"); if (e) e.textContent = cloud.enabled() ? CL[cloud.getStatus()] || "" : ""; }
 addEventListener("cloud-status", cloudLabel);
+addEventListener("lang-change", () => render());
 function batchLabel() { const e = document.getElementById("batchst"); if (e) e.textContent = window.__batchText || ""; }
 addEventListener("batch-status", batchLabel);
 

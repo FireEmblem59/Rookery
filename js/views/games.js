@@ -22,7 +22,7 @@ export default async function games(el, ctx) {
   const load = async () => { rows = withUser(await db.all(), acc).sort((a, b) => b.ts - a.ts); analyzed = new Set(await db.analysisIds()); drawStatus(); drawList(); };
   function drawStatus(msg = "", err = "") {
     const last = store.get("lastSyncAt", 0);
-    q("#stat").innerHTML = connected.length ? `${connected.map(k => `<span class="chip">${NAMES[k]} · ${esc(acc[k])}</span>`).join("")}<span class="muted">${syncing ? "" : last ? "Last synced " + new Date(last).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not synced yet"}</span>
+    q("#stat").innerHTML = connected.length ? `${connected.map(k => `<span class="chip">${NAMES[k]} · ${esc(acc[k])}</span>`).join("")}<span class="muted">${syncing ? "" : last ? "Last synced " + new Date(last).toLocaleString(globalThis.__loc, { dateStyle: "medium", timeStyle: "short" }) : "Not synced yet"}</span>
       ${syncing ? '<span class="spin" aria-hidden="true"></span>' : ""}<span class="muted" role="status">${esc(msg)}</span><button class="sm ghost" id="full" ${syncing ? "disabled" : ""}>Re-import everything</button>${err ? `<p class="err" role="alert">${esc(err)}</p>` : ""}` : `<span class="muted">No chess account connected. Connect one in Settings, or import a PGN.</span>`;
   }
   async function run(full) {
@@ -61,7 +61,7 @@ export default async function games(el, ctx) {
       : !list.length ? `<div class="empty"><p class="muted">No games match these filters.</p></div>`
       : `<div class="tbl-wrap"><table class="tbl stack"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="hide-sm">Speed</th><th class="hide-md">Opening</th><th></th></tr></thead><tbody>${list.slice(0, shown).map(g => {
         const href = "#/analysis/" + encodeURIComponent(g.id), done = analyzed.has(g.id);
-        return `<tr class="clk" data-id="${esc(encodeURIComponent(g.id))}"><td class="muted nw">${g.ts ? new Date(g.ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "–"}</td>
+        return `<tr class="clk" data-id="${esc(encodeURIComponent(g.id))}"><td class="muted nw">${g.ts ? new Date(g.ts).toLocaleDateString(globalThis.__loc, { month: "short", day: "numeric", year: "numeric" }) : "–"}</td>
         <td class="nw"><span class="cdot ${g.color || ""}" title="${g.color ? "You played " + g.color : ""}"></span>${g.opp ? `<strong>${esc(g.opp)}</strong>${g.oppElo ? ` <span class="muted">${g.oppElo}</span>` : ""}` : esc(g.white) + " vs " + esc(g.black)}</td>
         <td>${g.outcome ? `<span class="pill ${g.outcome}">${RES[g.outcome]}</span>` : `<span class="pill">${esc(g.result)}</span>`}</td>
         <td class="hide-sm"><span class="chip">${g.speed}</span> <span class="muted fine">${fmtTC(g.timeControl)}</span></td><td class="hide-md opn" title="${esc(g.opening)}">${esc(g.opening || g.eco || "–")}</td>
